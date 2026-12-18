@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10303a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="合成十五级">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>合成十五级 · Merge 15</title>
+<style>
+:root{--bg:#10303a;--board:#fff6e3;--ink:#10303a;--acc:#f2573b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff6e3;font-family:"Trebuchet MS","PingFang SC","Microsoft YaHei",sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;touch-action:none;user-select:none}
+header{width:min(100%,400px);display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:18px;margin:0}.stat{font-size:13px;text-align:right;line-height:1.3}.stat b{font-size:20px}
+#wrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;width:100%;overflow:hidden}
+canvas{background:var(--board);border-radius:12px;display:block;box-shadow:0 6px 0 #0a2229;touch-action:none}
+#over{position:absolute;inset:0;margin:auto;width:260px;height:150px;background:var(--ink);border:3px solid var(--acc);border-radius:14px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+#over.on{display:flex}nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+button,label.b{background:#fff6e3;color:var(--ink);border:0;border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+button:focus-visible,label.b:focus-within{outline:3px solid var(--acc)}button.p{background:var(--acc);color:#fff}input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header><h1 id="t"></h1><div class="stat"><span id="ls"></span> <b id="sc">0</b><br><span id="lb"></span> <span id="bs">0</span></div></header>
+<div id="wrap"><canvas id="c" width="400" height="640"></canvas><div id="over"><div id="ot"></div><button class="p" id="re2"></button></div></div>
+<nav><button id="re"></button><button id="th"></button><label class="b" id="up"><input type="file" id="f" accept="image/*" multiple><span id="ut"></span></label><button id="lg">English</button></nav>
+<script>
+"use strict";
+const W=400,H=640,LINE=120,N=15,G=1500;
+const FRUIT=["🫐","🍒","🍓","🍇","🍊","🍋","🍎","🍐","🍑","🥝","🍍","🥥","🍈","🍉","🎃"];
+const R=i=>14+4.2*i,COL=i=>`hsl(${(i*24+8)%360} 70% 62%)`;
+const TXT={zh:{t:"合成十五级",s:"得分",b:"最高",re:"重新开始",fr:"主题：水果",ph:"主题：照片",up:"上传照片（最多15张）",over:"游戏结束",lg:"English",hint:"按等级从小到大依次对应第1~15张照片"},en:{t:"Merge 15",s:"Score",b:"Best",re:"Restart",fr:"Theme: Fruit",ph:"Theme: Photos",up:"Upload photos (up to 15)",over:"Game over",lg:"中文",hint:""}};
+let lang=(navigator.language||"").startsWith("zh")?"zh":"en",photoMode=false,imgs=[];
+const cv=document.getElementById("c"),cx=cv.getContext("2d"),$=id=>document.getElementById(id);
+let balls,cur,nxt,mx,cool,score,best=0,over,lineT,anim;
+try{best=+localStorage.getItem("m15best")||0}catch(e){}
+function txt(){const L=TXT[lang];document.documentElement.lang=lang;$("t").textContent=L.t;$("ls").textContent=L.s;$("lb").textContent=L.b;$("re").textContent=L.re;$("re2").textContent=L.re;$("ot").textContent=L.over;$("th").textContent=photoMode?L.ph:L.fr;$("ut").textContent=L.up;$("lg").textContent=L.lg;$("up").title=L.hint;document.title=L.t}
+function rnd(){return Math.floor(Math.random()*5)}
+function reset(){balls=[];cur=rnd();nxt=rnd();mx=W/2;cool=0;score=0;over=false;lineT=0;$("over").classList.remove("on");$("sc").textContent=0}
+function drop(){if(over||cool>0)return;const r=R(cur);balls.push({x:Math.max(r,Math.min(W-r,mx)),y:r+20,vx:0,vy:0,lv:cur,r,m:r*r,age:0});cur=nxt;nxt=rnd();cool=.45}
+function step(h){for(const b of balls){b.vy+=G*h;b.x+=b.vx*h;b.y+=b.vy*h;b.age+=h;b.vx*=.9992}const merges=[];for(let it=0;it<4;it++){for(const b of balls){if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx)*.2}if(b.x>W-b.r){b.x=W-b.r;b.vx=-Math.abs(b.vx)*.2}if(b.y>H-b.r){b.y=H-b.r;if(b.vy>0)b.vy*=-.1;b.vx*=.985}}for(let i=0;i<balls.length;i++){const a=balls[i];for(let j=i+1;j<balls.length;j++){const c=balls[j],dx=c.x-a.x,dy=c.y-a.y,rs=a.r+c.r;if(dx>rs||dx<-rs||dy>rs||dy<-rs)continue;const d=Math.hypot(dx,dy);if(d>=rs||d===0)continue;if(a.lv===c.lv&&!a.dead&&!c.dead){a.dead=c.dead=true;merges.push([a,c]);continue}if(a.dead||c.dead)continue;const nx=dx/d,ny=dy/d,ov=rs-d,wa=c.m/(a.m+c.m),wc=1-wa;a.x-=nx*ov*wa;a.y-=ny*ov*wa;c.x+=nx*ov*wc;c.y+=ny*ov*wc;const vn=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;if(vn<0){const j2=-1.1*vn/(1/a.m+1/c.m);a.vx-=j2*nx/a.m;a.vy-=j2*ny/a.m;c.vx+=j2*nx/c.m;c.vy+=j2*ny/c.m;const tx=-ny,ty=nx,vt=(c.vx-a.vx)*tx+(c.vy-a.vy)*ty,f=vt*.02;a.vx+=f*tx;a.vy+=f*ty;c.vx-=f*tx;c.vy-=f*ty}}}}if(merges.length){for(const [a,c] of merges){score+=(a.lv+1)*(a.lv+2)/2;if(a.lv<N-1){const lv=a.lv+1,r=R(lv);balls.push({x:(a.x+c.x)/2,y:(a.y+c.y)/2,vx:(a.vx+c.vx)/2,vy:(a.vy+c.vy)/2,lv,r,m:r*r,age:0,pop:1})}else score+=200}balls=balls.filter(b=>!b.dead);$("sc").textContent=score}}
+function checkOver(dt){const danger=balls.some(b=>b.age>1.2&&b.y-b.r<LINE&&Math.hypot(b.vx,b.vy)<60);lineT=danger?lineT+dt:0;if(lineT>2){over=true;$("over").classList.add("on");if(score>best){best=score;$("bs").textContent=best;try{localStorage.setItem("m15best",best)}catch(e){}}}}
+function drawBall(x,y,r,lv,a=1){cx.save();cx.globalAlpha=a;cx.translate(x,y);cx.beginPath();cx.arc(0,0,r,0,7);cx.fillStyle=COL(lv);cx.fill();const im=photoMode&&imgs[lv];if(im){cx.save();cx.clip();cx.drawImage(im,-r,-r,r*2,r*2);cx.restore()}else{cx.font=`${r*1.2}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;cx.textAlign="center";cx.textBaseline="middle";cx.fillText(FRUIT[lv],0,r*.06)}cx.beginPath();cx.arc(0,0,r-1.5,0,7);cx.lineWidth=3;cx.strokeStyle=COL(lv);cx.stroke();cx.restore()}
+function draw(){cx.clearRect(0,0,W,H);cx.setLineDash([8,6]);cx.strokeStyle="#f2573b";cx.lineWidth=2;cx.beginPath();cx.moveTo(0,LINE);cx.lineTo(W,LINE);cx.stroke();cx.setLineDash([]);for(const b of balls){const s=b.pop?1+b.pop*.12:1;if(b.pop)b.pop=Math.max(0,b.pop-.06);drawBall(b.x,b.y,b.r*s,b.lv)}if(!over){const r=R(cur),x=Math.max(r,Math.min(W-r,mx));cx.strokeStyle="rgba(16,48,58,.2)";cx.lineWidth=2;cx.beginPath();cx.moveTo(x,20+r);cx.lineTo(x,H);cx.stroke();drawBall(x,20+r,r,cur,cool>0?.35:1);cx.fillStyle="#10303a";cx.font="12px sans-serif";cx.textAlign="right";cx.fillText("→",W-62,18);drawBall(W-30,24,Math.min(R(nxt),18),nxt)}cx.fillStyle="rgba(16,48,58,.5)";cx.font="11px sans-serif";cx.textAlign="left";cx.fillText("Lv "+Math.max(0,...balls.map(b=>b.lv+1)),8,H-8)}
+let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||.016);last=t;if(!over){cool=Math.max(0,cool-dt);for(let i=0;i<2;i++)step(dt/2);checkOver(dt)}draw();anim=requestAnimationFrame(loop)}
+function pos(e){const r=cv.getBoundingClientRect();mx=(e.clientX-r.left)/r.width*W}
+cv.addEventListener("pointermove",pos);cv.addEventListener("pointerdown",pos);cv.addEventListener("pointerup",e=>{pos(e);drop()});
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft")mx-=14;else if(e.key==="ArrowRight")mx+=14;else if(e.key===" "||e.key==="Enter"){e.preventDefault();drop()}});
+$("re").onclick=$("re2").onclick=reset;$("th").onclick=()=>{photoMode=!photoMode;txt()};$("lg").onclick=()=>{lang=lang==="zh"?"en":"zh";txt()};
+$("f").onchange=async e=>{const files=[...e.target.files].slice(0,N);imgs=[];for(const f of files){const url=URL.createObjectURL(f);const im=await new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=url});if(!im)continue;const s=Math.min(im.width,im.height),c=document.createElement("canvas");c.width=c.height=160;c.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160);imgs.push(c);URL.revokeObjectURL(url)}if(imgs.length)photoMode=true;txt();e.target.value=""};
+function fit(){const w=$("wrap"),k=Math.min(w.clientWidth/W,w.clientHeight/H);if(k>0){cv.style.width=W*k+"px";cv.style.height=H*k+"px"}}
+addEventListener("resize",fit);$("bs").textContent=best;txt();reset();fit();setTimeout(fit,100);anim=requestAnimationFrame(loop);
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.error));
+</script>
+</body></html>
